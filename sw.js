@@ -1,47 +1,15 @@
-const CACHE = 'matchmaker-cloud-test-3-0-1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
-    .then(() => self.skipWaiting()));
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys
-      .filter(key => (key.startsWith('matchmaker-cloud-test-') || key === 'matchmaker-pro-fightcard-3-0-test') && key !== CACHE)
-      .map(key => caches.delete(key))))
-    .then(() => self.clients.claim()));
-});
-
-async function freshNavigation(request, cache) {
-  try {
-    const response = await fetch(request, { cache: 'no-cache' });
-    if (response.ok) {
-      await cache.put(request, response.clone()).catch(() => {});
-    }
-    return response;
-  } catch (error) {
-    const offline = await cache.match(request, { ignoreSearch: true });
-    if (offline) return offline;
-    throw error;
-  }
-}
-
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-
-  event.respondWith(caches.open(CACHE).then(async cache => {
-    if (request.mode === 'navigate') return freshNavigation(request, cache);
-
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
-    if (response.ok) {
-      await cache.put(request, response.clone()).catch(() => {});
-    }
-    return response;
-  }));
+const PREFIX = 'matchmaker-cloud-310:' + self.registration.scope + ':';
+const CACHE = PREFIX + 'v1';
+const ASSETS = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch', event=>{
+ const r=event.request,u=new URL(r.url),scope=new URL(self.registration.scope);
+ if(r.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
+ const asset=ASSETS.find(a=>new URL(a,scope).pathname===u.pathname);
+ if(!asset)return;
+ event.respondWith((async()=>{const c=await caches.open(CACHE);const key=new URL(asset,scope).href;
+ if(r.mode==='navigate'){try{const res=await fetch(r,{cache:'no-cache'});if(res.ok)await c.put(key,res.clone()).catch(()=>{});return res}catch(e){return await c.match(key)||await c.match(new URL('./index.html',scope).href)||Response.error()}}
+ return await c.match(key)||fetch(r);
+ })());
 });
