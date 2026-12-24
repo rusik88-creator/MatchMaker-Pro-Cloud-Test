@@ -1,4 +1,4 @@
-const CACHE = 'matchmaker-pro-fightcard-3-0-test';
+const CACHE = 'matchmaker-cloud-test-3-0-1';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -10,7 +10,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys
-      .filter(key => key.startsWith('matchmaker-pro-fightcard-') && key !== CACHE)
+      .filter(key => (key.startsWith('matchmaker-cloud-test-') || key === 'matchmaker-pro-fightcard-3-0-test') && key !== CACHE)
       .map(key => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
